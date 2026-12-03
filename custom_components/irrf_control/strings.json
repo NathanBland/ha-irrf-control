@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose an IR transmitter",
+        "description": "Devices you add later are sent through this transmitter.",
+        "data": { "infrared_entity_id": "IR transmitter" },
+        "data_description": { "infrared_entity_id": "An infrared entity, such as a Broadlink RM4 Pro's IR emitter." }
+      },
+      "reconfigure": {
+        "title": "Change the IR transmitter",
+        "data": { "infrared_entity_id": "IR transmitter" }
+      }
+    },
+    "abort": {
+      "already_configured": "This IR transmitter is already set up. Add devices to the existing entry instead.",
+      "no_infrared_emitters": "No IR transmitters found. Set up an integration that provides one first, such as Broadlink.",
+      "reconfigure_successful": "The IR transmitter was changed."
+    }
+  },
+  "config_subentries": {
+    "device": {
+      "entry_type": "Device",
+      "initiate_flow": { "user": "Add device" },
+      "step": {
+        "user": {
+          "title": "What kind of device?",
+          "data": { "type": "Device type" }
+        },
+        "brand": {
+          "title": "Brand",
+          "data": { "brand": "Brand" }
+        },
+        "model": {
+          "title": "Model",
+          "description": "The model number is usually on a label on the back or bottom of the device.",
+          "data": { "model_id": "Model" }
+        },
+        "test": {
+          "title": "Did the device respond?",
+          "description": "A test code for {model} was just sent: the power key, or for an air conditioner, cool at 72 °F. Point the transmitter at the device if nothing happened.",
+          "menu_options": {
+            "responded_on": "Yes, it's on now",
+            "responded_off": "Yes, it's off now",
+            "test": "No response, send it again"
+          }
+        },
+        "name": {
+          "title": "Name the device",
+          "data": { "name": "Name" }
+        }
+      },
+      "abort": {
+        "send_failed": "The IR transmitter could not send the test code. Check that it is online."
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "stepped_heater": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": { "H1": "Level 1", "H2": "Level 2", "H3": "Level 3" }
+          }
+        }
+      }
+    },
+    "switch": {
+      "oscillate": { "name": "Oscillate" }
+    },
+    "button": {
+      "key_power": { "name": "Power key" },
+      "key_temp_up": { "name": "Temp up key" },
+      "key_temp_down": { "name": "Temp down key" },
+      "key_mode": { "name": "Mode key" },
+      "key_oscillate": { "name": "Oscillate key" },
+      "key_timer": { "name": "Timer" },
+      "key_mute": { "name": "Mute" }
+    }
+  },
+  "exceptions": {
+    "heater_off": { "message": "Turn the heater on first." }
+  },
+  "selector": {
+    "device_type": {
+      "options": { "air_conditioner": "Air conditioner", "heater": "Heater" }
+    },
+    "hvac_mode": {
+      "options": { "off": "Off", "heat": "Heat", "cool": "Cool", "dry": "Dry", "fan_only": "Fan only" }
+    }
+  },
+  "services": {
+    "set_assumed_state": {
+      "name": "Set assumed state",
+      "description": "Tell Home Assistant what state the device is really in, without sending anything. Use it after someone uses the physical remote.",
+      "fields": {
+        "hvac_mode": { "name": "Mode", "description": "The mode the device is in, or off." },
+        "preset_mode": { "name": "Heat level", "description": "The heater's level, such as H2." },
+        "fan_mode": { "name": "Fan speed", "description": "The AC's fan speed." },
+        "temperature": { "name": "Target temperature", "description": "The AC's set temperature." },
+        "oscillating": { "name": "Oscillating", "description": "Whether the heater is oscillating." }
+      }
+    }
+  }
+}

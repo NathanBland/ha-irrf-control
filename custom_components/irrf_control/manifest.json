@@ -1,0 +1,14 @@
+{
+  "domain": "irrf_control",
+  "name": "IR + RF Control",
+  "after_dependencies": ["radio_frequency"],
+  "codeowners": ["@NathanBland"],
+  "config_flow": true,
+  "dependencies": ["infrared"],
+  "documentation": "https://github.com/NathanBland/ha-irrf-control",
+  "integration_type": "hub",
+  "iot_class": "assumed_state",
+  "issue_tracker": "https://github.com/NathanBland/ha-irrf-control/issues",
+  "requirements": [],
+  "version": "0.1.0b1"
+}

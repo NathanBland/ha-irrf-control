@@ -1,0 +1,27 @@
+set_assumed_state:
+  target:
+    entity:
+      integration: irrf_control
+      domain: climate
+  fields:
+    hvac_mode:
+      selector:
+        select:
+          options: ["off", "heat", "cool", "dry", "fan_only"]
+          translation_key: hvac_mode
+    preset_mode:
+      selector:
+        text:
+    fan_mode:
+      selector:
+        text:
+    temperature:
+      selector:
+        number:
+          min: 50
+          max: 90
+          step: 1
+          unit_of_measurement: "°F"
+    oscillating:
+      selector:
+        boolean:
