@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import override
+
 from homeassistant.components.infrared import InfraredEmitterConsumerEntity
+from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
@@ -29,8 +32,16 @@ class IrrfEntity(InfraredEmitterConsumerEntity):
             manufacturer=model.brand,
             model=model.name,
             model_id=model.model,
-            via_device_id=_emitter_device_id(device),
         )
+        if (via := _emitter_device_id(device)) is not None:
+            self._attr_device_info["via_device_id"] = via
+
+    @override
+    @callback
+    def _async_infrared_availability_changed(self, available: bool) -> None:
+        """Follow the transmitter, and log the change once per device."""
+        super()._async_infrared_availability_changed(available)
+        self.device.note_emitter_available(available)
 
 
 def _emitter_device_id(device: IrrfDevice) -> str | None:

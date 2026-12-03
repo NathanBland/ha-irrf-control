@@ -1,0 +1,29 @@
+{
+  "entity": {
+    "climate": {
+      "stepped_heater": {
+        "default": "mdi:radiator",
+        "state_attributes": {
+          "preset_mode": {
+            "state": { "H1": "mdi:thermometer-low", "H2": "mdi:thermometer", "H3": "mdi:thermometer-high" }
+          }
+        }
+      }
+    },
+    "switch": {
+      "oscillate": { "default": "mdi:arrow-oscillating", "state": { "off": "mdi:arrow-oscillating-off" } }
+    },
+    "button": {
+      "key_power": { "default": "mdi:power" },
+      "key_temp_up": { "default": "mdi:plus" },
+      "key_temp_down": { "default": "mdi:minus" },
+      "key_mode": { "default": "mdi:swap-horizontal" },
+      "key_oscillate": { "default": "mdi:arrow-oscillating" },
+      "key_timer": { "default": "mdi:timer-outline" },
+      "key_mute": { "default": "mdi:volume-off" }
+    }
+  },
+  "services": {
+    "set_assumed_state": { "service": "mdi:sync" }
+  }
+}

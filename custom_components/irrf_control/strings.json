@@ -4,12 +4,18 @@
       "user": {
         "title": "Choose an IR transmitter",
         "description": "Devices you add later are sent through this transmitter.",
-        "data": { "infrared_entity_id": "IR transmitter" },
-        "data_description": { "infrared_entity_id": "An infrared entity, such as a Broadlink RM4 Pro's IR emitter." }
+        "data": {
+          "infrared_entity_id": "IR transmitter"
+        },
+        "data_description": {
+          "infrared_entity_id": "An infrared entity, such as a Broadlink RM4 Pro's IR emitter."
+        }
       },
       "reconfigure": {
         "title": "Change the IR transmitter",
-        "data": { "infrared_entity_id": "IR transmitter" }
+        "data": {
+          "infrared_entity_id": "IR transmitter"
+        }
       }
     },
     "abort": {
@@ -21,20 +27,28 @@
   "config_subentries": {
     "device": {
       "entry_type": "Device",
-      "initiate_flow": { "user": "Add device" },
+      "initiate_flow": {
+        "user": "Add device"
+      },
       "step": {
         "user": {
           "title": "What kind of device?",
-          "data": { "type": "Device type" }
+          "data": {
+            "type": "Device type"
+          }
         },
         "brand": {
           "title": "Brand",
-          "data": { "brand": "Brand" }
+          "data": {
+            "brand": "Brand"
+          }
         },
         "model": {
           "title": "Model",
           "description": "The model number is usually on a label on the back or bottom of the device.",
-          "data": { "model_id": "Model" }
+          "data": {
+            "model_id": "Model"
+          }
         },
         "test": {
           "title": "Did the device respond?",
@@ -47,7 +61,9 @@
         },
         "name": {
           "title": "Name the device",
-          "data": { "name": "Name" }
+          "data": {
+            "name": "Name"
+          }
         }
       },
       "abort": {
@@ -60,33 +76,67 @@
       "stepped_heater": {
         "state_attributes": {
           "preset_mode": {
-            "state": { "H1": "Level 1", "H2": "Level 2", "H3": "Level 3" }
+            "state": {
+              "H1": "Level 1",
+              "H2": "Level 2",
+              "H3": "Level 3"
+            }
           }
         }
       }
     },
     "switch": {
-      "oscillate": { "name": "Oscillate" }
+      "oscillate": {
+        "name": "Oscillate"
+      }
     },
     "button": {
-      "key_power": { "name": "Power key" },
-      "key_temp_up": { "name": "Temp up key" },
-      "key_temp_down": { "name": "Temp down key" },
-      "key_mode": { "name": "Mode key" },
-      "key_oscillate": { "name": "Oscillate key" },
-      "key_timer": { "name": "Timer" },
-      "key_mute": { "name": "Mute" }
+      "key_power": {
+        "name": "Power key"
+      },
+      "key_temp_up": {
+        "name": "Temp up key"
+      },
+      "key_temp_down": {
+        "name": "Temp down key"
+      },
+      "key_mode": {
+        "name": "Mode key"
+      },
+      "key_oscillate": {
+        "name": "Oscillate key"
+      },
+      "key_timer": {
+        "name": "Timer"
+      },
+      "key_mute": {
+        "name": "Mute"
+      }
     }
   },
   "exceptions": {
-    "heater_off": { "message": "Turn the heater on first." }
+    "heater_off": {
+      "message": "Turn the heater on first."
+    },
+    "emitter_missing": {
+      "message": "The IR transmitter {entity_id} doesn't exist yet."
+    }
   },
   "selector": {
     "device_type": {
-      "options": { "air_conditioner": "Air conditioner", "heater": "Heater" }
+      "options": {
+        "air_conditioner": "Air conditioner",
+        "heater": "Heater"
+      }
     },
     "hvac_mode": {
-      "options": { "off": "Off", "heat": "Heat", "cool": "Cool", "dry": "Dry", "fan_only": "Fan only" }
+      "options": {
+        "off": "Off",
+        "heat": "Heat",
+        "cool": "Cool",
+        "dry": "Dry",
+        "fan_only": "Fan only"
+      }
     }
   },
   "services": {
@@ -94,12 +144,37 @@
       "name": "Set assumed state",
       "description": "Tell Home Assistant what state the device is really in, without sending anything. Use it after someone uses the physical remote.",
       "fields": {
-        "hvac_mode": { "name": "Mode", "description": "The mode the device is in, or off." },
-        "preset_mode": { "name": "Heat level", "description": "The heater's level, such as H2." },
-        "fan_mode": { "name": "Fan speed", "description": "The AC's fan speed." },
-        "temperature": { "name": "Target temperature", "description": "The AC's set temperature." },
-        "oscillating": { "name": "Oscillating", "description": "Whether the heater is oscillating." }
+        "hvac_mode": {
+          "name": "Mode",
+          "description": "The mode the device is in, or off."
+        },
+        "preset_mode": {
+          "name": "Heat level",
+          "description": "The heater's level, such as H2."
+        },
+        "fan_mode": {
+          "name": "Fan speed",
+          "description": "The AC's fan speed."
+        },
+        "temperature": {
+          "name": "Target temperature",
+          "description": "The AC's set temperature."
+        },
+        "oscillating": {
+          "name": "Oscillating",
+          "description": "Whether the heater is oscillating."
+        }
       }
+    }
+  },
+  "issues": {
+    "emitter_missing": {
+      "title": "IR transmitter {entity_id} is missing",
+      "description": "The IR + RF Control entry \"{title}\" sends through {entity_id}, which no longer exists. If the transmitter's integration was removed or renamed it, open the entry and choose **Reconfigure** to pick the transmitter again."
+    },
+    "unknown_model": {
+      "title": "{name} uses a model this version doesn't know",
+      "description": "The device \"{name}\" was added as model `{model_id}`, which isn't in this version's catalog, so it was skipped. Update IR + RF Control, or delete the device and add it again."
     }
   }
 }

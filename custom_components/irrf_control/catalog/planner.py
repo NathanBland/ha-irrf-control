@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import TypedDict
 
 from .model import SteppedHeater
 
@@ -17,6 +18,15 @@ class HeaterState:
     oscillate: bool = False
 
 
+class HeaterChanges(TypedDict, total=False):
+    """Fields of ``HeaterState`` to change."""
+
+    power: bool
+    mode: str
+    level: str
+    oscillate: bool
+
+
 def plan(spec: SteppedHeater, current: HeaterState, target: HeaterState) -> list[str]:
     """Return the keys to press, in order, to reach ``target``.
 
@@ -25,8 +35,7 @@ def plan(spec: SteppedHeater, current: HeaterState, target: HeaterState) -> list
     cycle forward only; level keys take the shorter way around the wrap.
     """
     if not target.power:
-        keys = ["power"] if current.power else []
-        return keys
+        return ["power"] if current.power else []
 
     keys: list[str] = []
     state = current

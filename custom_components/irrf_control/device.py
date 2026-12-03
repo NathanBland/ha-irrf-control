@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Unpack
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import Context, HomeAssistant, callback
 
 from .catalog import DeviceModel, get_model
 from .catalog.model import SteppedHeater
-from .catalog.planner import HeaterState, plan
+from .catalog.planner import HeaterChanges, HeaterState, plan
 from .const import CONF_INITIAL_POWER, CONF_MODEL_ID, KEY_GAP_SECONDS
 from .transport import async_send_timings
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class IrrfDevice:
@@ -29,6 +33,22 @@ class IrrfDevice:
         self.model: DeviceModel = get_model(subentry.data[CONF_MODEL_ID])
         self.initial_power: bool = subentry.data.get(CONF_INITIAL_POWER, False)
         self._lock = asyncio.Lock()
+        self._emitter_available = True
+
+    @callback
+    def note_emitter_available(self, available: bool) -> None:
+        """Log once when the transmitter goes away and once when it is back."""
+        if available == self._emitter_available:
+            return
+        self._emitter_available = available
+        if available:
+            _LOGGER.info("%s is available again", self.emitter_entity_id)
+        else:
+            _LOGGER.info(
+                "%s is unavailable; %s can't be controlled",
+                self.emitter_entity_id,
+                self.subentry.title,
+            )
 
     async def async_send(
         self, timings_list: list[list[int]], context: Context | None = None
@@ -67,14 +87,14 @@ class SteppedHeaterDevice(IrrfDevice):
         return lambda: self._listeners.remove(listener)
 
     @callback
-    def set_assumed(self, **changes: object) -> None:
+    def set_assumed(self, **changes: Unpack[HeaterChanges]) -> None:
         """Change the assumed state without sending anything."""
         self.state = replace(self.state, **changes)
         for listener in list(self._listeners):
             listener()
 
     async def async_go_to(
-        self, context: Context | None = None, **changes: object
+        self, context: Context | None = None, **changes: Unpack[HeaterChanges]
     ) -> None:
         """Press the keys that move the heater to the new state."""
         target = replace(self.state, **changes)

@@ -1,0 +1,135 @@
+# Self-assessment against the HA Integration Quality Scale.
+# Custom integrations aren't graded by HA; CI checks the testable claims
+# (pytest + per-module coverage, mypy --strict, hassfest, HACS).
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: set_assumed_state is registered in async_setup with async_register_platform_entity_service.
+  appropriate-polling:
+    status: exempt
+    comment: Nothing is polled. IR devices can't report state; entities hold assumed state and should_poll is False.
+  brands:
+    status: todo
+    comment: Add custom_components/irrf_control/brand/icon.png and logo.png (HACS brands check is skipped in CI until then).
+  common-modules:
+    status: done
+    comment: >-
+      Base entity in entity.py. There is no DataUpdateCoordinator because nothing
+      is polled; the per-device runtime (assumed state, serialized sends) lives in
+      device.py, which plays the coordinator's role for push-free entities.
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: done
+    comment: No requirements beyond HA core. infrared-protocols ships with core; the catalog and encoders are in-repo, open source and tested in public CI.
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no device conditions.
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no device triggers; IR devices can't report events.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: done
+    comment: The add-device flow sends a test code and asks whether the device responded before creating it.
+  test-before-setup:
+    status: done
+    comment: Setup raises ConfigEntryNotReady (and a repair issue) when the transmitter entity doesn't exist.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: Actions raise translated HomeAssistantError (heater off); send failures surface the infrared component's HomeAssistantError.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: There is no options flow; the only settings are chosen in the add flows and documented under installation parameters.
+  docs-installation-parameters: done
+  entity-unavailable:
+    status: done
+    comment: >-
+      Entities follow the transmitter entity's availability via
+      InfraredEmitterConsumerEntity. The IR device itself can't be reached or
+      queried, so its last assumed state is kept, not marked unavailable.
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: Each device logs once when its transmitter becomes unavailable and once when it's back.
+  parallel-updates:
+    status: done
+    comment: PARALLEL_UPDATES = 0 on every platform; sends are serialized per device by IrrfDevice's lock.
+  reauthentication-flow:
+    status: exempt
+    comment: There are no credentials. The integration only sends through a local HA infrared entity.
+  test-coverage:
+    status: done
+    comment: CI fails if any module is under 95% (config_flow.py under 100%).
+
+  # Gold
+  devices:
+    status: done
+    comment: One device per added remote device, with brand, model, model_id, and via_device_id to the transmitter's device.
+  diagnostics:
+    status: done
+    comment: No secrets are stored (no credentials, hosts or tokens), so nothing needs redacting.
+  discovery:
+    status: exempt
+    comment: >-
+      IR/RF devices are send-only and can't announce themselves. The transmitter
+      is an infrared entity owned by another integration (for example Broadlink,
+      which does its own DHCP discovery); HA has no discovery source for
+      infrared entities that a consumer integration can match on.
+  discovery-update-info:
+    status: exempt
+    comment: No discovery (see above), and there is no host or address to update; the transmitter is referenced by entity id.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: done
+    comment: Devices are added as subentries; the entry reloads on change so the new device's entities appear without a restart.
+  entity-category:
+    status: done
+    comment: No entity is configuration or diagnostic; every entity controls the device.
+  entity-device-class:
+    status: done
+    comment: No device class fits these entities (climate has none; an oscillation toggle is not an outlet, and button classes are identify, restart and update).
+  entity-disabled-by-default:
+    status: done
+    comment: Raw key buttons that duplicate climate/switch controls start disabled; timer and mute are enabled.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: done
+    comment: The entry can be reconfigured to a different transmitter.
+  repair-issues:
+    status: done
+    comment: Repairs for a missing transmitter entity and for a device whose model is no longer in the catalog.
+  stale-devices:
+    status: done
+    comment: Deleting a subentry removes its device; async_remove_config_entry_device lets users delete leftovers that no longer match a subentry.
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: The catalog/encoders do no I/O (pure computation); every send goes through HA's async infrared API.
+  inject-websession:
+    status: exempt
+    comment: No HTTP is used; codes are encoded locally and sent through an HA infrared entity.
+  strict-typing:
+    status: done
+    comment: mypy --strict passes in CI (pyproject [tool.mypy]); infrared-protocols has no py.typed, so its import is the one override.

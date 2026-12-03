@@ -1,6 +1,6 @@
 # Architecture (draft)
 
-Status: draft for review, 2026-12-03. Nothing in here is built yet.
+Status: for review, 2026-12-03. v0.1 is built to this design and tested in CI; on-device tests on the RM4 Pro are next. Decisions you made: the heater is a `climate` entity, state is shown as assumed, and the TCL112 °F fix stays in this integration (no upstream PR).
 
 ## Goal
 
@@ -21,27 +21,37 @@ Codes are sent through Home Assistant's own `infrared` and `radio_frequency` ent
 
 ```
 custom_components/irrf_control/
-  __init__.py          entry setup, forwards platforms
+  __init__.py          async_setup (registers actions), entry setup with typed runtime_data,
+                       repair issues, stale-device removal
   manifest.json        dependencies: infrared; after_dependencies: radio_frequency
-  config_flow.py       emitter entry + "Add device" subentry flow
-  climate.py fan.py switch.py button.py select.py
-  entity.py            base: InfraredEmitterConsumerEntity + RestoreEntity
-  catalog/             pure Python, no homeassistant imports
-    __init__.py        load + query (types, brands, models)
-    model.py           dataclasses: DeviceModel, KeySet, ClimateProfile
+  quality_scale.yaml   every quality-scale rule: done / todo / exempt (with reason)
+  config_flow.py       transmitter entry + reconfigure + "Add device" subentry flow
+  device.py            per-device runtime: assumed state, serialized sends, availability log
+                       (the coordinator's role; nothing is polled, so no DataUpdateCoordinator)
+  entity.py            base entity: InfraredEmitterConsumerEntity, device info, availability
+  climate.py switch.py button.py
+  diagnostics.py       entry, models and assumed state (nothing secret is stored)
+  icons.json strings.json translations/en.json
+  transport.py         TimingsCommand + async send through an infrared entity
+  catalog/             pure Python, no homeassistant imports, mypy --strict
+    __init__.py        query: types, brands, models, get_model
+    model.py           dataclasses: DeviceModel, SymphonyKeys, FullStateClimate, SteppedHeater
+    devices.py         the catalog entries
+    encoders.py        Symphony and TCL112-with-°F encoders (+ TCL112 parser)
     codecs.py          Broadlink base64 / Pronto / raw timings <-> timings
-    protocols/         small encoders that infrared-protocols lacks or gets wrong
-      tcl112_f.py      TCL112 with the °F byte
-    devices/           one data file per brand
-      black_decker.yaml
-      dreo.yaml
+    planner.py         key-press planner for stepped devices
 tests/
   catalog/             pure-Python tests (no HA)
   components/          pytest-homeassistant-custom-component tests
   fixtures/            learned codes from real remotes
+script/check_coverage.py   per-module coverage gate for CI
 ```
 
-The `catalog/` package has no Home Assistant imports. That way it can be tested, and later split into its own PyPI package if it grows. The HA marketplace prefers protocol code in a library, so that split is the long-term direction.
+### The catalog as a library
+
+`catalog/` is the protocol layer: typed, no Home Assistant imports, and no I/O (encoding is pure computation; every send goes through HA's async `infrared` API). It stays vendored inside the integration for now, because HACS installs only `custom_components/irrf_control/`. Once the catalog is stable it can be published as its own PyPI package (`irrf-catalog`, with `py.typed`) and listed in `requirements`. Publishing would need your approval at the time.
+
+We write our own encoders rather than importing them from `infrared-protocols`. HA 2026.10 ships infrared-protocols 10.1.0, which lacks Symphony and TCL112, and upstream TCL112 can't build the °F byte anyway. The output matches infrared-protocols 10.8.0 for every Dreo key and for TCL112 at 64–88 °F (tested).
 
 ## Config model
 
@@ -52,14 +62,14 @@ The user asked to add devices *under* the paired remote. Config subentries are t
 | Config entry | one emitter | the selected `infrared` entity, plus an optional `radio_frequency` entity |
 | Config subentry | one device behind that emitter | type, brand, model id, name, °F/°C preference, and the device's area |
 
-- **Entry flow:** built on `InfraredConsumerConfigFlow`. It lists only emitters, and aborts if there are none or the emitter is already used.
+- **Entry flow:** our own `ConfigFlow`, because `InfraredConsumerConfigFlow` exists only in 2026.11+. It lists only emitters, and aborts if there are none or the emitter is already used.
 - **"Add device" subentry flow:**
   1. Pick the **type**: Air conditioner, Heater, Fan, TV, and so on. Only types with catalog entries are shown.
   2. Pick the **brand**.
   3. Pick the **model**. The list shows model numbers and names, for example `BPACT08WT — Portable AC 9,000 BTU`.
   4. **Test step** (the BroadLink app has the same "does it respond?" step). It sends a harmless key: power for buttons-only devices, or a full state for ACs. Then it asks **Did the device respond?** with the answers *Yes* or *Try next code set*. A model with several possible code sets steps through them.
-  5. **Name and area**, then create the subentry.
-- **Reconfigure** changes the emitter. A subentry **options** step changes the units and the assumed-state reset behavior.
+  5. **Name**, then create the subentry. The answer to the test (on or off) sets the starting assumed state.
+- **Reconfigure** changes the emitter. There is no options flow in v0.1: units follow the model (°F for the B+D), and the **Set assumed state** action fixes drift.
 
 ## Device profiles
 
@@ -101,24 +111,25 @@ Every profile also gets a **button per raw key**, so the user can always press t
 - IR is sent via `InfraredEmitterConsumerEntity._send_command`, so availability follows the emitter entity automatically.
 - RF devices (433/315 MHz) go through `radio_frequency.async_send_command` with `rf_protocols` commands. They are **out of scope for v0.1**: neither first device is RF. The transport layer is still shaped so RF slots in without changing the profiles.
 
-## Catalog format (per brand YAML)
+## Catalog format
 
-```yaml
-brand: Dreo
-models:
-  - id: dreo_dr_hsh013
-    type: heater
-    model: DR-HSH013
-    name: Space heater
-    profile: stepped_heater
-    protocol: {name: symphony, custom_code: 3, repeat_count: 8, start_frames: false}
-    keys: {power: 0x01, temp_up: 0x02, mode: 0x04, timer: 0x08, oscillate: 0x10, temp_down: 0x12, mute: 0x20}
-    cycles: {mode: [heat, fan_only], level: [H1, H2, H3]}
-    verified: 2026-12-03   # every key confirmed on hardware
+v0.1 keeps the catalog as typed Python dataclasses in `catalog/devices.py`, not YAML. That way mypy checks it and no schema loader is needed. YAML per brand can come later if the catalog grows enough that non-developers contribute to it.
+
+```python
+DeviceModel(
+    id="dreo_dr_hsh013", type=DeviceType.HEATER, brand="Dreo",
+    model="DR-HSH013", name="Space heater", profile=Profile.STEPPED_HEATER,
+    spec=SteppedHeater(
+        keys=SymphonyKeys(custom_code=0b11, keys={"power": 0x01, ...}),
+        modes=("heat", "fan_only"), levels=("H1", "H2", "H3"),
+        button_keys=("timer", "mute"),
+    ),
+    verified="2026-12-03",
+)
 ```
 
-- Every catalog entry must carry `verified` (the date it was confirmed on a real device) or `source` (where the code came from).
-- Model lookups are case-insensitive, and include aliases (for example, the remote's model number).
+- Every entry carries `verified`, the date it was confirmed on a real device.
+- Aliases (for example, the remote's model number) are supported in the model data.
 
 ## Learning codes (later, not v0.1)
 
@@ -129,7 +140,6 @@ models:
 
 - **Catalog tests (no HA):**
   - The encoder output must decode back to the learned fixtures. TCL112 frames are compared byte for byte; Symphony frames are compared by bit string.
-  - Each YAML entry must pass schema validation.
 - **HA tests** (`pytest-homeassistant-custom-component`):
   - the config flow and subentry flow;
   - state restore;
@@ -137,20 +147,40 @@ models:
   - that sends reach a fake `InfraredEmitterEntity`.
 - **Hardware checks** on your RM4 Pro, with you confirming each effect, as we did today.
 
+## Quality scale
+
+The goal is **Platinum**, as far as an IR/RF integration allows. `custom_components/irrf_control/quality_scale.yaml` lists all 54 rules. CI enforces what it can: pytest, a per-module coverage gate (95% per module and 100% for `config_flow.py`), mypy `--strict`, hassfest and the HACS check. HA grades only core integrations, so the README states our tier as self-assessed. `quality_scale` stays out of `manifest.json`.
+
+How the rules map onto this design:
+
+| Area | How it's met |
+|---|---|
+| runtime-data, common-modules | Typed `ConfigEntry[dict[str, IrrfDevice]]`. The base entity is in `entity.py`. `device.py` does the coordinator's job (nothing is polled). |
+| entity-unavailable, log-when-unavailable | Entities follow the **transmitter** entity's availability. The IR device itself can't be queried, so its assumed state stays. Each device logs once when the transmitter is lost and once when it's back. |
+| test-before-setup, repair-issues | A missing transmitter entity raises `ConfigEntryNotReady` and a repair. A subentry whose model left the catalog is skipped and gets a repair. |
+| reconfiguration-flow, dynamic-devices, stale-devices | Reconfigure switches the transmitter. Adding or removing a subentry reloads the entry. `async_remove_config_entry_device` allows deleting leftover devices. |
+| action-setup, action-exceptions | `set_assumed_state` is registered in `async_setup` and raises translated errors. |
+| diagnostics, entity/exception/icon translations | `diagnostics.py`, `strings.json` / `translations/en.json`, `icons.json`. |
+| strict-typing, async-dependency | mypy `--strict`. The catalog does no I/O, and sends go through HA's async API. |
+
+Exempt, with reasons (each based on that rule's Exceptions section):
+- **appropriate-polling:** nothing polls.
+- **reauthentication-flow:** there are no credentials.
+- **inject-websession:** there is no HTTP.
+- **discovery, discovery-update-info:** IR devices can't announce themselves, and HA has no discovery source for `infrared` entities. The transmitter's own integration (e.g. Broadlink via DHCP) does its discovery. I checked the `infrared` component in HA core: it has only user and reconfigure steps.
+- **docs-configuration-parameters:** there is no options flow.
+
+Still to do: **brands** (an icon and logo in `custom_components/irrf_control/brand/`). Until they're added, the HACS action skips its brands check.
+
 ## Release and marketplace notes
 
 - `manifest.json`:
   - `dependencies: ["infrared"]`
   - `after_dependencies: ["radio_frequency"]`
-  - no extra requirements, because `infrared-protocols` comes with core;
+  - no extra requirements;
   - `iot_class: assumed_state`
   - `integration_type: hub`
-- CI: hassfest, HACS action, pytest and ruff.
-- Minimum HA version: the one that ships the `infrared` consumer helpers (verify before release; tested on 2026.11.3).
+- CI (`.github/workflows/ci.yml`): hassfest, HACS action, ruff, mypy `--strict`, pytest with the coverage gate.
+- Minimum HA version: 2026.10 (`hacs.json`), which is what the tests run on. Your instance runs 2026.11.3.
 - US English and °F in the docs, defaults and examples.
-
-## Questions for you
-
-1. **Heater as `climate`?** Do you want the Dreo heater as a `climate` entity with presets H1–H3, or would you rather have a `select` for the level and a `switch` for power?
-2. **Assumed state:** should it be shown as assumed (HA then shows separate on/off buttons instead of a toggle), or should it behave like a normal toggle?
-3. **Upstream fix:** should I plan a PR to `infrared-protocols` for the TCL112 °F byte? Opening it would need your approval at the time.
+- No HACS default-repository submission until the integration is stable.

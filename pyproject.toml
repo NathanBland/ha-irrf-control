@@ -16,3 +16,28 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+mypy_path = "."
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+# infrared-protocols ships no py.typed marker.
+module = ["infrared_protocols.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# TimingsCommand subclasses infrared_protocols' Command, which is untyped.
+module = ["custom_components.irrf_control.transport"]
+disallow_subclassing_any = false
+
+[tool.coverage.run]
+source = ["custom_components/irrf_control"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

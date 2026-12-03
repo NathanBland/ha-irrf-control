@@ -12,6 +12,9 @@ from . import IrrfConfigEntry
 from .device import SteppedHeaterDevice
 from .entity import IrrfEntity
 
+# Sends are serialized per device by IrrfDevice.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

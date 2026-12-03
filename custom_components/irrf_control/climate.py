@@ -4,19 +4,16 @@ from __future__ import annotations
 
 from typing import Any, override
 
-import probatio
-from homeassistant.components.climate import (
+from homeassistant.components.climate import ClimateEntity
+from homeassistant.components.climate.const import (
     ATTR_FAN_MODE,
     ATTR_HVAC_MODE,
     ATTR_PRESET_MODE,
-    ClimateEntity,
     ClimateEntityFeature,
     HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
@@ -24,11 +21,15 @@ from . import IrrfConfigEntry
 from .catalog import Profile
 from .catalog.encoders import Tcl112State, tcl112_frame, tcl112_frame_timings
 from .catalog.model import FullStateClimate
-from .const import ATTR_OSCILLATING, SERVICE_SET_ASSUMED_STATE
+from .catalog.planner import HeaterChanges
+from .const import ATTR_OSCILLATING
 from .device import IrrfDevice, SteppedHeaterDevice
 from .entity import IrrfEntity
 
 ATTR_LAST_ON_MODE = "last_on_mode"
+
+# Sends are serialized per device by IrrfDevice.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -40,23 +41,10 @@ async def async_setup_entry(
     for subentry_id, device in entry.runtime_data.items():
         if device.model.profile is Profile.CLIMATE_FULL_STATE:
             entity: ClimateEntity = FullStateClimateEntity(device)
-        elif isinstance(device, SteppedHeaterDevice):
-            entity = SteppedHeaterClimateEntity(device)
         else:
-            continue
+            assert isinstance(device, SteppedHeaterDevice)
+            entity = SteppedHeaterClimateEntity(device)
         async_add_entities([entity], config_subentry_id=subentry_id)
-
-    entity_platform.async_get_current_platform().async_register_entity_service(
-        SERVICE_SET_ASSUMED_STATE,
-        {
-            probatio.Optional(ATTR_HVAC_MODE): cv.string,
-            probatio.Optional(ATTR_PRESET_MODE): cv.string,
-            probatio.Optional(ATTR_FAN_MODE): cv.string,
-            probatio.Optional(ATTR_TEMPERATURE): probatio.Coerce(float),
-            probatio.Optional(ATTR_OSCILLATING): cv.boolean,
-        },
-        "async_set_assumed_state",
-    )
 
 
 class FullStateClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
@@ -227,7 +215,7 @@ class SteppedHeaterClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
             return
         spec = self.device.spec
         attrs = last.attributes
-        changes: dict[str, Any] = {
+        changes: HeaterChanges = {
             "power": last.state not in ("off", "unavailable", "unknown")
         }
         if attrs.get("assumed_mode") in spec.modes:
@@ -271,7 +259,7 @@ class SteppedHeaterClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
     async def async_set_assumed_state(self, **kwargs: Any) -> None:
         """Correct the assumed state without sending anything."""
         spec = self.device.spec
-        changes: dict[str, Any] = {}
+        changes: HeaterChanges = {}
         if (mode := kwargs.get(ATTR_HVAC_MODE)) is not None:
             changes["power"] = mode != HVACMode.OFF
             if mode in spec.modes:

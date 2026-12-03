@@ -14,3 +14,6 @@ captures/*.zip
 .venv-ha/
 captures/
 *.apk
+coverage.json
+.coverage
+.mypy_cache/
