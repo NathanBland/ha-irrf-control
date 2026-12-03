@@ -9,7 +9,7 @@ Tags: **[J]** = seen in decompiled Java; **[?]** = inferred, not yet confirmed b
 - Downloaded code "scripts" are **AES-encrypted**, then xz/gzip compressed. The key is derived from a constant in the app plus a per-request `mkey`. [J]
 - **Air conditioners** are not stored as a list of codes. The app passes the decrypted script and the wanted state (power, mode, temperature, fan speed, swing, timer) to a **proprietary native library** (`libBLIrdaConLib.so`, `irda_low_data_output`), which generates the IR frame at 38 kHz. [J]
 - Other device types (TV, set-top box, fan, lamp, projector, audio, amplifier, DVD, smart TV box) are stored locally as rows of `deviceId, function, code` (`IRCodeFunctionInfo`). [J]
-- The app has **no heater device type**. The type list is TV=1, STB=2, AC=3, lamp=6, fan=9, smart box=10, projector=11, audio=12, amplifier=14, DVD=15, plus Roku 1001/1002 (`IRElectricTypes`). [J] A Dreo heater would have to be added as a fan or learned. [?]
+- `IRElectricTypes` hard-codes only some type ids: TV=1, STB=2, AC=3, lamp=6, fan=9, smart box=10, projector=11, audio=12, amplifier=14, DVD=15, plus Roku 1001/1002. [J] The full list the app shows comes from the cloud (`requestIRCodeDeviceTypes`), and it does include a **heater** type (confirmed in the app by the user).
 
 **Conclusion:** the app's database cannot be used directly. Using it would mean:
 - calling a private, authenticated API with the app's license;
@@ -43,5 +43,5 @@ This matches the planned design: a `RestoreEntity` with optimistic state. Climat
 
 ## Open questions for live capture
 
-- What does the app offer when adding a Dreo heater (fan type? learn-only?) and a Black+Decker AC (which AC script or protocol)?
+- What does the app offer when adding a Dreo heater (heater type: brand list or learn-only?) and a Black+Decker AC (which AC script or protocol)?
 - What is the `code` string format for non-AC functions (hex Broadlink packet vs. wave code)?
