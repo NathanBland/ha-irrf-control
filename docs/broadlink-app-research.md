@@ -1,7 +1,7 @@
 # BroadLink app code library: research findings
 
 Source: BroadLink "Universal TV Remote" Android app 1.8.41 (APKPure build), static analysis only.
-Tags: **[J]** = seen in decompiled Java; **[?]** = inferred, not yet confirmed by live capture.
+Tags: **[J]** = seen in decompiled Java; **[L]** = seen in live capture (app on a phone over ADB, paired to an RM4 Pro, 2026-12-03).
 
 ## Summary
 
@@ -41,7 +41,35 @@ For these reasons, this integration builds its own catalog. Its sources are:
 
 This matches the planned design: a `RestoreEntity` with optimistic state. Climate entities send a full-state frame on each change. Fans and heaters with toggle-style codes keep an assumed state.
 
-## Open questions for live capture
+## Live capture findings [L]
 
-- What does the app offer when adding a Dreo heater (heater type: brand list or learn-only?) and a Black+Decker AC (which AC script or protocol)?
-- What is the `code` string format for non-AC functions (hex Broadlink packet vs. wave code)?
+Both devices were added under the paired RM4 Pro in the app, with screenshots at each step and logcat running.
+
+- **Type list:** it comes from the cloud. It includes TV, AC Full Display, STB, Smart TV Box, Fan, Bulb, LED strip, DVD, Audio, Amplifier, Projector, Switch, Curtain, Roller shutter, Door, **Heater**, Humidifier, AC Simple Type, Air purifier, Sweeping robot, Clothes hanger, Camera and UserDefine.
+  - "AC Full Display" remotes send the whole state on every press.
+  - "AC Simple Type" remotes send one key at a time.
+- **Brand tabs:** Official, Unofficial (codes uploaded by users) and My.
+- **Sub-device parameters are stored on the RM4**, and the app prints them to logcat as `script print`. For the Black+Decker AC these were:
+  - `brand_id` 6088
+  - `irserve_version` 230111001
+  - a `panel_url` on `app-service-usa-…ibroadlink.com/publicircode/v3/app/getfuncfile?mtag=xz&ircodeid=…`
+  - the code file is fetched from the cloud per code id. Nothing was downloaded outside the app.
+- **°F is display-only.** The app's AC panel shows 64.4–87.8 °F, which is exactly 18–31 °C. The code set it picked for the Black+Decker sends °C only, so the AC showed 26 °C, not the °F the remote uses.
+- **Dreo:** the app had no matching Dreo heater code set. The heater would have needed learning.
+
+### What the real devices use
+
+Both codes were learned directly with the `broadlink` Python library. HA's `remote.learn_command` stores codes where they can't be read back.
+
+| Device | Protocol | Notes |
+|---|---|---|
+| Black+Decker BPACT08WT portable AC | TCL112 (14-byte full state, LSB-first, sum checksum) | The remote sends °F in byte 12 as `0xC0 \| (°F − 64)`, alongside °C in byte 7. `infrared_protocols.Tcl112Command` treats byte 12 as a half-degree flag, so it can't send °F. A built 70 °F cool frame worked on the AC. |
+| Dreo DR-HSH013 heater | Symphony, 12-bit, custom code `0b11` | Seven keys: power `0x01`, temp+ `0x02`, mode `0x04`, timer `0x08`, oscillate `0x10`, temp− `0x12`, mute `0x20`. All of them toggle or step. `SymphonyCommand(start_frames=False)` with 9 frames works. |
+
+Both protocols already have encoders in `infrared-protocols`, so neither device needs the BroadLink cloud. See [`tests/fixtures/README.md`](../tests/fixtures/README.md) for the byte and button tables.
+
+### Lessons from the capture
+
+- Hold the remote 2–4 inches from the RM4 when learning. Further away, the RM4 learned noise.
+- Run only one learner at a time. Two concurrent learners split the captures between them, which shifted the button labels.
+- An exact replay of a bad learn fails. Decoding the frames and building the code with the protocol encoder is more reliable than storing the learned packet.
