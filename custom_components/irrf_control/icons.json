@@ -5,7 +5,7 @@
         "default": "mdi:radiator",
         "state_attributes": {
           "preset_mode": {
-            "state": { "H1": "mdi:thermometer-low", "H2": "mdi:thermometer", "H3": "mdi:thermometer-high" }
+            "state": { "h1": "mdi:thermometer-low", "h2": "mdi:thermometer", "h3": "mdi:thermometer-high" }
           }
         }
       }

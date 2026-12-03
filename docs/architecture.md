@@ -121,7 +121,7 @@ DeviceModel(
     model="DR-HSH013", name="Space heater", profile=Profile.STEPPED_HEATER,
     spec=SteppedHeater(
         keys=SymphonyKeys(custom_code=0b11, keys={"power": 0x01, ...}),
-        modes=("heat", "fan_only"), levels=("H1", "H2", "H3"),
+        modes=("heat", "fan_only"), levels=("h1", "h2", "h3"),
         button_keys=("timer", "mute"),
     ),
     verified="2026-12-03",

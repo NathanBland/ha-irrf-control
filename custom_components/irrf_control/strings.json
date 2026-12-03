@@ -77,9 +77,9 @@
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "H1": "Level 1",
-              "H2": "Level 2",
-              "H3": "Level 3"
+              "h1": "H1 (low)",
+              "h2": "H2",
+              "h3": "H3 (high)"
             }
           }
         }
@@ -150,7 +150,7 @@
         },
         "preset_mode": {
           "name": "Heat level",
-          "description": "The heater's level, such as H2."
+          "description": "The heater's level: h1, h2 or h3."
         },
         "fan_mode": {
           "name": "Fan speed",

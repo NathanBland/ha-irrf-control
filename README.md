@@ -65,7 +65,7 @@ Tells Home Assistant what state a device is really in, **without sending anythin
 | Field | Applies to | Example |
 |---|---|---|
 | `hvac_mode` | both | `heat`, `off` |
-| `preset_mode` | heater | `H2` |
+| `preset_mode` | heater | `h2` (shown as H2) |
 | `fan_mode` | AC | `low` |
 | `temperature` | AC | `72` |
 | `oscillating` | heater | `true` |
@@ -92,7 +92,7 @@ automation:
         target:
           entity_id: climate.office_heater
         data:
-          preset_mode: H2
+          preset_mode: h2
 ```
 
 Cool to 74 °F when it's hot inside:

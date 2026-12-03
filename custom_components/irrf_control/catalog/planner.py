@@ -14,7 +14,7 @@ class HeaterState:
 
     power: bool = False
     mode: str = "heat"
-    level: str = "H1"
+    level: str = "h1"
     oscillate: bool = False
 
 

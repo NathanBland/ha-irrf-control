@@ -197,14 +197,14 @@ async def test_heater_climate(
     await hass.services.async_call(
         "climate",
         "set_preset_mode",
-        {ATTR_ENTITY_ID: HEATER, ATTR_PRESET_MODE: "H3"},
+        {ATTR_ENTITY_ID: HEATER, ATTR_PRESET_MODE: "h3"},
         blocking=True,
     )
     t = HEATER_KEYS.timings
     assert emitter.sent == [t("power"), t("temp_down")]
     state = hass.states.get(HEATER)
     assert state.state == HVACMode.HEAT
-    assert state.attributes[ATTR_PRESET_MODE] == "H3"
+    assert state.attributes[ATTR_PRESET_MODE] == "h3"
 
     emitter.sent.clear()
     await hass.services.async_call(
@@ -256,7 +256,7 @@ async def test_set_assumed_state(
     await hass.services.async_call(
         DOMAIN,
         "set_assumed_state",
-        {ATTR_ENTITY_ID: HEATER, ATTR_HVAC_MODE: "heat", ATTR_PRESET_MODE: "H2"},
+        {ATTR_ENTITY_ID: HEATER, ATTR_HVAC_MODE: "heat", ATTR_PRESET_MODE: "h2"},
         blocking=True,
     )
     await hass.services.async_call(
@@ -266,7 +266,7 @@ async def test_set_assumed_state(
         blocking=True,
     )
     assert emitter.sent == []
-    assert hass.states.get(HEATER).attributes[ATTR_PRESET_MODE] == "H2"
+    assert hass.states.get(HEATER).attributes[ATTR_PRESET_MODE] == "h2"
     assert hass.states.get(HEATER).state == HVACMode.HEAT
     assert hass.states.get(AC).state == HVACMode.OFF
     assert hass.states.get(AC).attributes[ATTR_TEMPERATURE] == 68
@@ -289,7 +289,7 @@ async def test_restore(hass: HomeAssistant, emitter: FakeEmitter) -> None:
             State(
                 HEATER,
                 "heat",
-                {ATTR_PRESET_MODE: "H2", "assumed_mode": "heat", "oscillating": True},
+                {ATTR_PRESET_MODE: "h2", "assumed_mode": "heat", "oscillating": True},
             ),
         ],
     )
@@ -313,7 +313,7 @@ async def test_restore(hass: HomeAssistant, emitter: FakeEmitter) -> None:
     assert ac.attributes[ATTR_FAN_MODE] == "low"
     heater = hass.states.get(HEATER)
     assert heater.state == "heat"
-    assert heater.attributes[ATTR_PRESET_MODE] == "H2"
+    assert heater.attributes[ATTR_PRESET_MODE] == "h2"
     assert hass.states.get(OSC).state == "on"
 
 

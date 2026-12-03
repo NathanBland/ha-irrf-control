@@ -264,13 +264,13 @@ async def test_heater_key_buttons(
     await press("power_key")
     assert hass.states.get(HEATER).state == HVACMode.HEAT
     await press("temp_up_key")
-    assert hass.states.get(HEATER).attributes[ATTR_PRESET_MODE] == "H2"
+    assert hass.states.get(HEATER).attributes[ATTR_PRESET_MODE] == "h2"
     await press("oscillate_key")
     assert hass.states.get(HEATER).attributes["oscillating"] is True
     await press("mode_key")
     assert hass.states.get(HEATER).state == HVACMode.FAN_ONLY
     await press("temp_up_key")  # ignored in fan mode
-    assert hass.states.get(HEATER).attributes[ATTR_PRESET_MODE] == "H2"
+    assert hass.states.get(HEATER).attributes[ATTR_PRESET_MODE] == "h2"
     await press("timer")
     assert len(emitter.sent) == 7
 
@@ -358,7 +358,7 @@ async def test_heater_set_assumed_partial(
     state = hass.states.get(HEATER)
     assert state.state == HVACMode.OFF
     assert state.attributes["oscillating"] is True
-    assert state.attributes[ATTR_PRESET_MODE] == "H1"
+    assert state.attributes[ATTR_PRESET_MODE] == "h1"
 
 
 def test_codec_and_encoder_errors() -> None:

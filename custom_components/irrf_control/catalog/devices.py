@@ -49,7 +49,7 @@ MODELS: tuple[DeviceModel, ...] = (
                 },
             ),
             modes=("heat", "fan_only"),
-            levels=("H1", "H2", "H3"),
+            levels=("h1", "h2", "h3"),
             button_keys=("timer", "mute"),
         ),
         verified="2026-12-03",
