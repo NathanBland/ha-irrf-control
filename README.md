@@ -44,8 +44,9 @@ Prerequisites: Home Assistant 2026.10 or newer, [HACS](https://hacs.xyz), and an
 | Add device | Brand, Model | The model number is on a label on the device. |
 | Add device | Test | A test code is sent: the power key for heaters, or cool at 72 °F for ACs. Answer whether the device turned on or off, or send it again. This also sets the starting state. |
 | Add device | Name | The device name in Home Assistant. |
+| Transmitter | IR receiver (optional) | An `infrared` receiver entity (for example from ESPHome) that hears the devices' own remotes. Shown only when one exists. Broadlink doesn't provide one. |
 
-To move all devices to another transmitter, open the entry's menu and choose **Reconfigure**. There are no other options.
+To move all devices to another transmitter, or to set or clear the receiver, open the entry's menu and choose **Reconfigure**. There are no other options.
 
 ## Entities
 
@@ -55,6 +56,8 @@ To move all devices to another transmitter, open the entry's menu and choose **R
 - `switch` Oscillate
 - `button` Timer (the first press sets 1 hour on the DR-HSH013) and Mute
 - `button` Power, Mode, Temp up, Temp down and Oscillate keys, disabled by default, for sending a single raw key.
+
+**Both** (`event`): Command, which fires `sent` for every key or state Home Assistant sends, and `received` when an IR receiver hears the device's own remote. Its attributes hold the key (heater) or the mode, fan mode and temperature (AC).
 
 ## Actions
 
@@ -72,7 +75,44 @@ Tells Home Assistant what state a device is really in, **without sending anythin
 
 ## How state is updated
 
-IR is one-way: the devices can't report anything back, and nothing is polled. Each entity shows the **assumed** state: the last state Home Assistant sent, restored after a restart. For the heater, Home Assistant works out which keys to press (for example mode once, then temp down once) from the assumed state. Entities are unavailable only while the transmitter entity is unavailable.
+IR is one-way: the devices can't report anything back, and nothing is polled. Each entity shows the **assumed** state: the last state Home Assistant sent, restored after a restart. If an IR receiver is set, codes from the devices' own remotes update the assumed state too. For the heater, Home Assistant works out which keys to press (for example mode once, then temp down once) from the assumed state. Entities are unavailable only while the transmitter entity is unavailable.
+
+## Automation triggers and conditions
+
+Home Assistant's own triggers and conditions already work on these entities; use them first:
+
+- Climate: turned on/off, HVAC mode changed, target temperature changed, and the conditions HVAC mode is, preset (heat level) is, and target temperature is.
+- Switch (Oscillate): turned on/off, is on/off. Button: pressed.
+- Event (Command): `received`, filtered by event type `sent` or `received`.
+
+This integration adds device triggers and conditions for the rest. Pick them under **Device** in the automation editor.
+
+| Kind | Device | Name | Notes |
+|---|---|---|---|
+| Trigger | Heater | *Key* key sent | One per key: Power, Temp up, Temp down, Mode, Oscillate, Timer, Mute. |
+| Trigger | Heater | *Key* key pressed on the remote | Needs an IR receiver. |
+| Trigger | Heater | Heat level changed | Optional **To** (H1–H3) and **Duration**. |
+| Trigger | AC | Command sent | Any state Home Assistant sends. |
+| Trigger | AC | Remote used | Needs an IR receiver. |
+| Trigger | AC | Fan mode changed | Optional **To** (auto, low, high) and **Duration**. |
+| Condition | AC | Fan mode is | |
+| Condition | Both | Remote used recently | **Within** a duration. Needs an IR receiver; false after a restart until the remote is used again. |
+
+Don't run the schedule if someone used the AC's remote in the last hour:
+
+```yaml
+conditions:
+  - condition: not
+    conditions:
+      - condition: device
+        domain: irrf_control
+        device_id: YOUR_AC_DEVICE_ID
+        type: remote_used
+        within:
+          hours: 1
+```
+
+Under the hood, every command is also fired as the `irrf_control_command` event (`device_id`, `source`: `home_assistant` or `remote`, and `key` or the AC state), for use in an `event` trigger.
 
 ## Examples
 
@@ -115,11 +155,11 @@ automation:
 
 ## Known limitations
 
-- **State can drift.** If someone uses the physical remote, Home Assistant doesn't know. Fix it with `irrf_control.set_assumed_state`.
+- **State can drift.** If someone uses the physical remote and there's no IR receiver, Home Assistant doesn't know. Add a receiver, or fix it with `irrf_control.set_assumed_state`.
 - The heater's power key is a toggle, so a wrong assumed state turns it off instead of on. Check it once after adding.
 - The transmitter must have line of sight to the device (about 1 ft worked best in testing for the heater).
 - No learning of new codes and no RF devices yet.
-- No triggers or conditions are provided.
+- Remote-based triggers and conditions need an IR receiver entity; Broadlink doesn't provide one. Codes heard within 2 seconds of a send are treated as Home Assistant's own and ignored, so a remote used in that moment is missed.
 
 ## Troubleshooting
 

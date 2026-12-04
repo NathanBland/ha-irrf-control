@@ -30,6 +30,9 @@ custom_components/irrf_control/
                        (the coordinator's role; nothing is polled, so no DataUpdateCoordinator)
   entity.py            base entity: InfraredEmitterConsumerEntity, device info, availability
   climate.py switch.py button.py
+  event.py             "Command" event entity per device: sent (by HA) / received (from the remote)
+  device_trigger.py    key sent/received, command sent/received, heat level / fan mode changed
+  device_condition.py  AC fan mode is; remote used within a time
   diagnostics.py       entry, models and assumed state (nothing secret is stored)
   icons.json strings.json translations/en.json
   transport.py         TimingsCommand + async send through an infrared entity
@@ -38,6 +41,7 @@ custom_components/irrf_control/
     model.py           dataclasses: DeviceModel, SymphonyKeys, FullStateClimate, SteppedHeater
     devices.py         the catalog entries
     encoders.py        Symphony and TCL112-with-°F encoders (+ TCL112 parser)
+    decoders.py        received timings -> Symphony control word / TCL112 state
     codecs.py          Broadlink base64 / Pronto / raw timings <-> timings
     planner.py         key-press planner for stepped devices
 tests/
@@ -161,6 +165,7 @@ How the rules map onto this design:
 | reconfiguration-flow, dynamic-devices, stale-devices | Reconfigure switches the transmitter. Adding or removing a subentry reloads the entry. `async_remove_config_entry_device` allows deleting leftover devices. |
 | action-setup, action-exceptions | `set_assumed_state` is registered in `async_setup` and raises translated errors. |
 | diagnostics, entity/exception/icon translations | `diagnostics.py`, `strings.json` / `translations/en.json`, `icons.json`. |
+| docs-triggers, docs-conditions | Device triggers and conditions cover what HA's own don't (see below); the README documents both, and points to the built-in ones. |
 | strict-typing, async-dependency | mypy `--strict`. The catalog does no I/O, and sends go through HA's async API. |
 
 Exempt, with reasons (each based on that rule's Exceptions section):
@@ -171,6 +176,14 @@ Exempt, with reasons (each based on that rule's Exceptions section):
 - **docs-configuration-parameters:** there is no options flow.
 
 Still to do: **brands** (an icon and logo in `custom_components/irrf_control/brand/`). Until they're added, the HACS action skips its brands check.
+
+## Automation triggers and conditions
+
+Built-in triggers and conditions already cover climate HVAC mode, preset (heat level, condition only) and target temperature, the oscillate switch, button presses and the event entity's `received` trigger. We add only the gaps, as **device triggers and conditions** (`device_trigger.py`, `device_condition.py`). The newer per-integration `triggers.yaml`/`conditions.yaml` are target-based and still settling for custom integrations, so device automations are the stable route.
+
+- Every command sent or received is fired on the bus as `irrf_control_command` (`device_id`, `source`: `home_assistant` or `remote`, plus `key` or the AC's `hvac_mode`/`fan_mode`/`temperature`). Key and command triggers are event triggers on it; heat level and fan mode triggers are state triggers on the climate attribute.
+- **Optional IR receiver:** the entry can name an `infrared` receiver entity (ESPHome, MQTT, ZHA and others provide them; Broadlink doesn't). Received timings go to each device's decoder; a match updates the assumed state and fires `received`. Setup subscribes once the receiver entity exists, so load order doesn't matter. Codes heard within 2 s of a send (`ECHO_WINDOW`) are taken as our own transmitter's echo and ignored, so a toggle key isn't applied twice. Remote triggers and the "remote used" condition are offered only when a receiver is set.
+- "Remote used" keeps the last-received time in memory; after a restart it's false until the remote is used again.
 
 ## Release and marketplace notes
 

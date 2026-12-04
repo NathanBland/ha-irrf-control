@@ -13,17 +13,17 @@ from homeassistant.components.climate.const import (
     HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import IrrfConfigEntry
 from .catalog import Profile
-from .catalog.encoders import Tcl112State, tcl112_frame, tcl112_frame_timings
+from .catalog.encoders import Tcl112State
 from .catalog.model import FullStateClimate
 from .catalog.planner import HeaterChanges
-from .const import ATTR_OSCILLATING
-from .device import IrrfDevice, SteppedHeaterDevice
+from .const import ATTR_OSCILLATING, SOURCE_REMOTE
+from .device import FullStateDevice, SteppedHeaterDevice
 from .entity import IrrfEntity
 
 ATTR_LAST_ON_MODE = "last_on_mode"
@@ -40,6 +40,7 @@ async def async_setup_entry(
     """Add one climate entity per AC or heater."""
     for subentry_id, device in entry.runtime_data.items():
         if device.model.profile is Profile.CLIMATE_FULL_STATE:
+            assert isinstance(device, FullStateDevice)
             entity: ClimateEntity = FullStateClimateEntity(device)
         else:
             assert isinstance(device, SteppedHeaterDevice)
@@ -55,9 +56,10 @@ class FullStateClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
     _attr_target_temperature_step = 1
     _enable_turn_on_off_backwards_compatibility = False
 
-    def __init__(self, device: IrrfDevice) -> None:
+    def __init__(self, device: FullStateDevice) -> None:
         """Start in the state the add flow's test frame set."""
         super().__init__(device, "climate")
+        self.device: FullStateDevice = device
         spec = device.model.spec
         assert isinstance(spec, FullStateClimate)
         self._spec = spec
@@ -80,8 +82,9 @@ class FullStateClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
 
     @override
     async def async_added_to_hass(self) -> None:
-        """Restore the last state sent."""
+        """Restore the last state sent, and follow the physical remote."""
         await super().async_added_to_hass()
+        self.async_on_remove(self.device.add_command_listener(self._on_command))
         if (last := await self.async_get_last_state()) is None:
             return
         if last.state in self._attr_hvac_modes:
@@ -108,10 +111,15 @@ class FullStateClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
             temperature_f=int(self._attr_target_temperature or 72),
             fan=self._attr_fan_mode or "auto",
         )
-        await self.device.async_send(
-            [tcl112_frame_timings(tcl112_frame(state))], self._context
-        )
+        await self.device.async_send_state(state, self._context)
         self.async_write_ha_state()
+
+    @callback
+    def _on_command(self, source: str, data: dict[str, Any]) -> None:
+        """Take the state the physical remote just sent."""
+        if source != SOURCE_REMOTE:
+            return
+        self._apply_assumed_state(**data)
 
     @override
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
@@ -156,10 +164,19 @@ class FullStateClimateEntity(IrrfEntity, ClimateEntity, RestoreEntity):
 
     async def async_set_assumed_state(self, **kwargs: Any) -> None:
         """Correct the remembered state without sending anything."""
+        self._apply_assumed_state(**kwargs)
+
+    @callback
+    def _apply_assumed_state(self, **kwargs: Any) -> None:
+        """Set the remembered state and write it."""
         if (mode := kwargs.get(ATTR_HVAC_MODE)) in self._attr_hvac_modes:
             self._attr_hvac_mode = HVACMode(mode)
+            if mode != HVACMode.OFF:
+                self._last_on_mode = HVACMode(mode)
         if (temp := kwargs.get(ATTR_TEMPERATURE)) is not None:
-            self._attr_target_temperature = round(temp)
+            self._attr_target_temperature = min(
+                max(round(temp), self._spec.min_temp_f), self._spec.max_temp_f
+            )
         if kwargs.get(ATTR_FAN_MODE) in self._spec.fan_modes:
             self._attr_fan_mode = kwargs[ATTR_FAN_MODE]
         self.async_write_ha_state()

@@ -6,7 +6,12 @@ from typing import override
 from unittest.mock import patch
 
 import pytest
-from homeassistant.components.infrared import DATA_COMPONENT, InfraredEmitterEntity
+from homeassistant.components.infrared import (
+    DATA_COMPONENT,
+    InfraredEmitterEntity,
+    InfraredReceivedSignal,
+    InfraredReceiverEntity,
+)
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -18,11 +23,13 @@ from custom_components.irrf_control.const import (
     CONF_EMITTER,
     CONF_INITIAL_POWER,
     CONF_MODEL_ID,
+    CONF_RECEIVER,
     DOMAIN,
     SUBENTRY_DEVICE,
 )
 
 EMITTER = "infrared.test_ir_emitter"
+RECEIVER = "infrared.test_ir_receiver"
 
 
 class FakeEmitter(InfraredEmitterEntity):
@@ -39,6 +46,17 @@ class FakeEmitter(InfraredEmitterEntity):
     async def async_send_command(self, command: Command) -> None:
         """Record the timings."""
         self.sent.append(command.get_raw_timings())
+
+
+class FakeReceiver(InfraredReceiverEntity):
+    """Passes timings to subscribers as if they were received."""
+
+    _attr_unique_id = "test_ir_receiver"
+    _attr_name = "Test IR receiver"
+
+    def receive(self, timings: list[int]) -> None:
+        """Hand a received code to the subscribers."""
+        self._handle_received_signal(InfraredReceivedSignal(timings=timings))
 
 
 @pytest.fixture(autouse=True)
@@ -88,6 +106,35 @@ async def setup_entry(hass: HomeAssistant, emitter: FakeEmitter) -> MockConfigEn
         domain=DOMAIN,
         title="Test IR emitter",
         data={CONF_EMITTER: EMITTER},
+        subentries_data=[
+            device_subentry("black_decker_bpact08wt", "Office AC", power=True),
+            device_subentry("dreo_dr_hsh013", "Office heater"),
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+@pytest.fixture
+async def receiver(hass: HomeAssistant, emitter: FakeEmitter) -> FakeReceiver:
+    """An infrared receiver entity."""
+    entity = FakeReceiver()
+    await hass.data[DATA_COMPONENT].async_add_entities([entity])
+    assert entity.entity_id == RECEIVER
+    return entity
+
+
+@pytest.fixture
+async def receiver_entry(
+    hass: HomeAssistant, emitter: FakeEmitter, receiver: FakeReceiver
+) -> MockConfigEntry:
+    """Like setup_entry, with the receiver set."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Test IR emitter",
+        data={CONF_EMITTER: EMITTER, CONF_RECEIVER: RECEIVER},
         subentries_data=[
             device_subentry("black_decker_bpact08wt", "Office AC", power=True),
             device_subentry("dreo_dr_hsh013", "Office heater"),

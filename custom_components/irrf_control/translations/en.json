@@ -5,16 +5,19 @@
         "title": "Choose an IR transmitter",
         "description": "Devices you add later are sent through this transmitter.",
         "data": {
-          "infrared_entity_id": "IR transmitter"
+          "infrared_entity_id": "IR transmitter",
+          "receiver_entity_id": "IR receiver (optional)"
         },
         "data_description": {
-          "infrared_entity_id": "An infrared entity, such as a Broadlink RM4 Pro's IR emitter."
+          "infrared_entity_id": "An infrared entity, such as a Broadlink RM4 Pro's IR emitter.",
+          "receiver_entity_id": "An infrared receiver that hears the devices' own remotes, so Home Assistant follows changes made with them."
         }
       },
       "reconfigure": {
         "title": "Change the IR transmitter",
         "data": {
-          "infrared_entity_id": "IR transmitter"
+          "infrared_entity_id": "IR transmitter",
+          "receiver_entity_id": "IR receiver (optional)"
         }
       }
     },
@@ -112,6 +115,19 @@
       "key_mute": {
         "name": "Mute"
       }
+    },
+    "event": {
+      "command": {
+        "name": "Command",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "sent": "Sent by Home Assistant",
+              "received": "Received from the remote"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -175,6 +191,35 @@
     "unknown_model": {
       "title": "{name} uses a model this version doesn't know",
       "description": "The device \"{name}\" was added as model `{model_id}`, which isn't in this version's catalog, so it was skipped. Update IR + RF Control, or delete the device and add it again."
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "key_sent": "{subtype} key sent",
+      "key_received": "{subtype} key pressed on the remote",
+      "command_sent": "Command sent",
+      "command_received": "Remote used",
+      "heat_level_changed": "{entity_name} heat level changed",
+      "fan_mode_changed": "{entity_name} fan mode changed"
+    },
+    "trigger_subtype": {
+      "power": "Power",
+      "temp_up": "Temp up",
+      "temp_down": "Temp down",
+      "mode": "Mode",
+      "oscillate": "Oscillate",
+      "timer": "Timer",
+      "mute": "Mute"
+    },
+    "condition_type": {
+      "is_fan_mode": "{entity_name} fan mode is",
+      "remote_used": "Remote used recently"
+    },
+    "extra_fields": {
+      "to": "To",
+      "for": "Duration",
+      "fan_mode": "Fan mode",
+      "within": "Within"
     }
   }
 }

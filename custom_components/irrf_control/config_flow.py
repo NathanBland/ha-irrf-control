@@ -34,6 +34,7 @@ from .const import (
     CONF_EMITTER,
     CONF_INITIAL_POWER,
     CONF_MODEL_ID,
+    CONF_RECEIVER,
     DOMAIN,
     SUBENTRY_DEVICE,
 )
@@ -70,18 +71,7 @@ class IrrfConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=self._emitter_name(emitter), data=user_input
             )
-        return self.async_show_form(
-            step_id="user",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_EMITTER): EntitySelector(
-                        EntitySelectorConfig(
-                            domain=infrared.DOMAIN, include_entities=emitters
-                        )
-                    )
-                }
-            ),
-        )
+        return self.async_show_form(step_id="user", data_schema=self._schema(emitters))
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -97,19 +87,26 @@ class IrrfConfigFlow(ConfigFlow, domain=DOMAIN):
                 title=self._emitter_name(user_input[CONF_EMITTER]),
                 data=user_input,
             )
-        schema = probatio.Schema(
-            {
-                probatio.Required(CONF_EMITTER): EntitySelector(
-                    EntitySelectorConfig(
-                        domain=infrared.DOMAIN, include_entities=emitters
-                    )
-                )
-            }
-        )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(schema, entry.data),
+            data_schema=self.add_suggested_values_to_schema(
+                self._schema(emitters), entry.data
+            ),
         )
+
+    @callback
+    def _schema(self, emitters: list[str]) -> probatio.Schema:
+        """The transmitter, and a receiver when there is one to pick."""
+        fields: dict[probatio.Marker, Any] = {
+            probatio.Required(CONF_EMITTER): EntitySelector(
+                EntitySelectorConfig(domain=infrared.DOMAIN, include_entities=emitters)
+            )
+        }
+        if receivers := infrared.async_get_receivers(self.hass):
+            fields[probatio.Optional(CONF_RECEIVER)] = EntitySelector(
+                EntitySelectorConfig(domain=infrared.DOMAIN, include_entities=receivers)
+            )
+        return probatio.Schema(fields)
 
     @callback
     def _emitter_name(self, entity_id: str) -> str:

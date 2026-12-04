@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 import probatio
+from homeassistant.components import infrared
 from homeassistant.components.climate.const import (
     ATTR_FAN_MODE,
     ATTR_HVAC_MODE,
@@ -13,13 +14,20 @@ from homeassistant.components.climate.const import (
 from homeassistant.components.climate.const import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    callback,
+)
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import service
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType
 
 from .catalog import Profile, get_model
@@ -27,12 +35,13 @@ from .const import (
     ATTR_OSCILLATING,
     CONF_EMITTER,
     CONF_MODEL_ID,
+    CONF_RECEIVER,
     DOMAIN,
     PLATFORMS,
     SERVICE_SET_ASSUMED_STATE,
     SUBENTRY_DEVICE,
 )
-from .device import IrrfDevice, SteppedHeaterDevice
+from .device import FullStateDevice, IrrfDevice, SteppedHeaterDevice
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,16 +127,66 @@ async def async_setup_entry(hass: HomeAssistant, entry: IrrfConfigEntry) -> bool
             )
             continue
         ir.async_delete_issue(hass, DOMAIN, _model_issue_id(subentry.subentry_id))
-        cls = (
+        cls: type[IrrfDevice] = (
             SteppedHeaterDevice
             if model.profile is Profile.STEPPED_HEATER
-            else IrrfDevice
+            else FullStateDevice
         )
-        devices[subentry.subentry_id] = cls(hass, emitter, subentry)
+        device = cls(hass, emitter, subentry)
+        device.receiver_entity_id = entry.data.get(CONF_RECEIVER)
+        devices[subentry.subentry_id] = device
     entry.runtime_data = devices
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if (receiver := entry.data.get(CONF_RECEIVER)) is not None:
+        _async_listen_to_receiver(hass, entry, receiver)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+@callback
+def _async_listen_to_receiver(
+    hass: HomeAssistant, entry: IrrfConfigEntry, receiver: str
+) -> None:
+    """Pass codes from the physical remotes to the devices.
+
+    The receiver may belong to an integration that loads later, so subscribe
+    once its entity has a state.
+    """
+
+    @callback
+    def handle(signal: infrared.InfraredReceivedSignal) -> None:
+        for device in entry.runtime_data.values():
+            if device.handle_signal(signal.timings):
+                return
+
+    @callback
+    def try_subscribe() -> bool:
+        try:
+            entry.async_on_unload(
+                infrared.async_subscribe_receiver(hass, receiver, handle)
+            )
+        except HomeAssistantError:
+            return False
+        return True
+
+    if try_subscribe():
+        return
+    _LOGGER.info("Waiting for IR receiver %s", receiver)
+
+    waiting: list[CALLBACK_TYPE] = []
+
+    @callback
+    def receiver_changed(event: Event[EventStateChangedData]) -> None:
+        if event.data["new_state"] is not None and try_subscribe():
+            stop_waiting()
+
+    @callback
+    def stop_waiting() -> None:
+        while waiting:
+            waiting.pop()()
+
+    waiting.append(async_track_state_change_event(hass, receiver, receiver_changed))
+    entry.async_on_unload(stop_waiting)
 
 
 async def _async_reload(hass: HomeAssistant, entry: IrrfConfigEntry) -> None:

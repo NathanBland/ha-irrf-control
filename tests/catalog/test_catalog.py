@@ -203,3 +203,33 @@ def test_pronto() -> None:
 def test_planner(current: HeaterState, target: HeaterState, keys: list[str]) -> None:
     spec = catalog.get_model("dreo_dr_hsh013").spec
     assert plan(spec, current, target) == keys
+
+
+def test_decoders_round_trip() -> None:
+    """Decoding what the encoders send gives the same command back."""
+    from custom_components.irrf_control.catalog import get_model
+    from custom_components.irrf_control.catalog.decoders import (
+        symphony_decode,
+        tcl112_decode,
+    )
+    from custom_components.irrf_control.catalog.encoders import (
+        Tcl112State,
+        tcl112_frame,
+        tcl112_frame_timings,
+    )
+
+    keys = get_model("dreo_dr_hsh013").spec.keys
+    for key, word in keys.keys.items():
+        assert symphony_decode(keys.timings(key), custom_code=keys.custom_code) == word
+    assert symphony_decode(keys.timings("power"), custom_code=0) is None
+    assert symphony_decode([], custom_code=3) is None
+
+    state = Tcl112State(power=True, mode="dry", temperature_f=77, fan="high")
+    timings = tcl112_frame_timings(tcl112_frame(state))
+    assert tcl112_decode(timings) == state
+    assert tcl112_decode([abs(t) for t in timings]) == state  # unsigned
+    assert tcl112_decode(keys.timings("power")) is None
+    bad = list(timings)
+    bad[3] = -350  # flip a bit: checksum fails
+    assert tcl112_decode(bad) is None
+    assert tcl112_decode([500, -500, *timings]) == state  # junk before the header

@@ -5,25 +5,55 @@
         "default": "mdi:radiator",
         "state_attributes": {
           "preset_mode": {
-            "state": { "h1": "mdi:thermometer-low", "h2": "mdi:thermometer", "h3": "mdi:thermometer-high" }
+            "state": {
+              "h1": "mdi:thermometer-low",
+              "h2": "mdi:thermometer",
+              "h3": "mdi:thermometer-high"
+            }
           }
         }
       }
     },
     "switch": {
-      "oscillate": { "default": "mdi:arrow-oscillating", "state": { "off": "mdi:arrow-oscillating-off" } }
+      "oscillate": {
+        "default": "mdi:arrow-oscillating",
+        "state": {
+          "off": "mdi:arrow-oscillating-off"
+        }
+      }
     },
     "button": {
-      "key_power": { "default": "mdi:power" },
-      "key_temp_up": { "default": "mdi:plus" },
-      "key_temp_down": { "default": "mdi:minus" },
-      "key_mode": { "default": "mdi:swap-horizontal" },
-      "key_oscillate": { "default": "mdi:arrow-oscillating" },
-      "key_timer": { "default": "mdi:timer-outline" },
-      "key_mute": { "default": "mdi:volume-off" }
+      "key_power": {
+        "default": "mdi:power"
+      },
+      "key_temp_up": {
+        "default": "mdi:plus"
+      },
+      "key_temp_down": {
+        "default": "mdi:minus"
+      },
+      "key_mode": {
+        "default": "mdi:swap-horizontal"
+      },
+      "key_oscillate": {
+        "default": "mdi:arrow-oscillating"
+      },
+      "key_timer": {
+        "default": "mdi:timer-outline"
+      },
+      "key_mute": {
+        "default": "mdi:volume-off"
+      }
+    },
+    "event": {
+      "command": {
+        "default": "mdi:remote"
+      }
     }
   },
   "services": {
-    "set_assumed_state": { "service": "mdi:sync" }
+    "set_assumed_state": {
+      "service": "mdi:sync"
+    }
   }
 }

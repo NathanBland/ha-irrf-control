@@ -25,11 +25,11 @@ rules:
     comment: No requirements beyond HA core. infrared-protocols ships with core; the catalog and encoders are in-repo, open source and tested in public CI.
   docs-actions: done
   docs-conditions:
-    status: exempt
-    comment: The integration provides no device conditions.
+    status: done
+    comment: README "Automation triggers and conditions" documents the device conditions (AC fan mode, remote used) and points to the built-in climate/switch ones.
   docs-triggers:
-    status: exempt
-    comment: The integration provides no device triggers; IR devices can't report events.
+    status: done
+    comment: README "Automation triggers and conditions" documents the device triggers and the Command event entity, and points to the built-in ones.
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
